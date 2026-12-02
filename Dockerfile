@@ -34,10 +34,10 @@
 # avoided until both build hosts were verified able to pull anonymously
 # (2026-07-28). Builds now happen on GitHub's runners in any case; the VPS
 # path was the one that broke.
-FROM ghcr.io/astral-sh/uv:0.12.17 AS uv
+FROM ghcr.io/astral-sh/uv:0.13.10 AS uv
 
 # --- builder: uv + the locked dependency set, into /opt/venv -----------------
-FROM python:3.14-slim AS builder
+FROM python:3.15-slim AS builder
 
 COPY --from=uv /uv /usr/local/bin/uv
 
@@ -59,7 +59,7 @@ RUN uv venv /opt/venv \
       --requirement /opt/venv/requirements.lock.txt
 
 # --- final: clean base + the virtualenv, nothing else ------------------------
-FROM python:3.14-slim
+FROM python:3.15-slim
 
 # Take every Debian security fix available at build time.
 #
@@ -72,7 +72,7 @@ FROM python:3.14-slim
 # Blanket `upgrade` rather than naming packages, because naming them means the
 # next lagging package is another blocked deploy and another one-line commit.
 # This does not make builds less reproducible than they already are: the base is
-# the floating `python:3.14-slim` tag rather than a digest, so what lands here
+# the floating `python:3.15-slim` tag rather than a digest, so what lands here
 # already depends on the day. The Python side is unaffected -- that comes from
 # uv.lock, and the lockfile gate in the build workflow checks it separately.
 #

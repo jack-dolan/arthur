@@ -185,7 +185,7 @@ with instructions and stops there.
 
 | Layer | Choice |
 |---|---|
-| Language | Python 3.14 |
+| Language | Python 3.15 |
 | Web | FastAPI + Jinja2 templates, hand-written CSS, no build step |
 | Database | PostgreSQL 17 via SQLAlchemy 2 async |
 | Migrations | Alembic, applied by an explicit deploy step |

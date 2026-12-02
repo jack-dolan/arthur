@@ -142,16 +142,25 @@ def check_schema_state(
     raise SchemaBehindError(message)
 
 
-def _sync_database_url(raw_url: str) -> str:
+def sync_database_url(raw_url: str) -> str:
+    """Return *raw_url* as an explicit psycopg2 URL.
+
+    Alembic and this guard both talk to PostgreSQL synchronously, and both
+    start from the app's async URL. The driver has to be named: SQLAlchemy 2.1
+    changed the default DBAPI for a bare ``postgresql://`` URL from psycopg2 to
+    psycopg (version 3), which this project does not install, so an unnamed
+    driver now fails at connect time with a missing-module error instead of
+    working the way it did under 2.0.
+    """
     url = make_url(raw_url)
-    if url.drivername == "postgresql+asyncpg":
+    if url.drivername in ("postgresql", "postgresql+asyncpg"):
         url = url.set(drivername="postgresql+psycopg2")
     return url.render_as_string(hide_password=False)
 
 
 def read_database_revisions(database_url: str) -> set[str]:
     """Read the Alembic version table directly; never resolve its ids."""
-    engine = create_engine(_sync_database_url(database_url), pool_pre_ping=True)
+    engine = create_engine(sync_database_url(database_url), pool_pre_ping=True)
     try:
         with engine.connect() as connection:
             if not inspect(connection).has_table("alembic_version"):

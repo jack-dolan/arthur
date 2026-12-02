@@ -51,3 +51,56 @@ def test_guard_refuses_when_database_is_behind_and_names_pending_revisions(caplo
 
     assert "REFUSING TO START" in caplog.text
     assert "0002, 0003" in caplog.text
+
+
+# ---------------------------------------------------------------------------
+# sync_database_url: the one rule Alembic and the boot guard share
+# ---------------------------------------------------------------------------
+
+
+def test_sync_url_rewrites_the_apps_async_url_to_psycopg2():
+    from app.schema_guard import sync_database_url
+
+    assert (
+        sync_database_url("postgresql+asyncpg://u:pw@db:5432/rental")
+        == "postgresql+psycopg2://u:pw@db:5432/rental"
+    )
+
+
+def test_sync_url_names_psycopg2_when_the_url_names_no_driver():
+    """SQLAlchemy 2.1 defaults a bare postgresql:// URL to psycopg (version 3),
+    which this project does not install. Naming psycopg2 keeps 2.0's behaviour,
+    and covers Alembic's built-in fallback URL when DATABASE_URL is unset."""
+    from app.schema_guard import sync_database_url
+
+    assert (
+        sync_database_url("postgresql://u:pw@localhost:5432/rental")
+        == "postgresql+psycopg2://u:pw@localhost:5432/rental"
+    )
+
+
+def test_sync_url_leaves_an_already_sync_url_alone():
+    from app.schema_guard import sync_database_url
+
+    url = "postgresql+psycopg2://u:pw@db:5432/rental"
+    assert sync_database_url(url) == url
+
+
+def test_sync_url_leaves_a_non_postgres_url_alone():
+    from app.schema_guard import sync_database_url
+
+    assert sync_database_url("sqlite:///tmp/rental.db") == "sqlite:///tmp/rental.db"
+
+
+def test_sync_url_result_makes_create_engine_import_psycopg2():
+    """create_engine imports the DBAPI eagerly, so a URL that names no driver
+    raises ModuleNotFoundError: psycopg here rather than at the first query."""
+    from sqlalchemy import create_engine
+
+    from app.schema_guard import sync_database_url
+
+    engine = create_engine(sync_database_url("postgresql://u:pw@db:5432/rental"))
+    try:
+        assert engine.dialect.driver == "psycopg2"
+    finally:
+        engine.dispose()
